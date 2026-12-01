@@ -1,16 +1,16 @@
 {
   "meta": {
-    "generatedAt": "2026-12-01T11:31:38.133185+00:00",
-    "katanaBlock": 49381886
+    "generatedAt": "2026-12-01T12:42:32.011884+00:00",
+    "katanaBlock": 49386140
   },
   "totalSupply": 10000000000,
-  "totalCirculating": 1826691950.147685,
-  "circulatingPct": 18.26691950147685,
+  "totalCirculating": 1826933520.7265596,
+  "circulatingPct": 18.2693352072656,
   "sources": {
     "merkl": {
       "label": "Merkl Rewards",
-      "amount": 949197776.1476849,
-      "pct": 9.49197776147685,
+      "amount": 949439346.7265595,
+      "pct": 9.494393467265594,
       "type": "dynamic"
     },
     "etherfi_vault": {
