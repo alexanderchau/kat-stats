@@ -36,6 +36,32 @@ def holder_count_problems(enumerated_lock_sum, ve_kat_total, unresolved_reads,
     return problems
 
 
+LOOKTHROUGH_TOLERANCE = 0.01   # wrapper users' positions must add up to its balance within 1%
+
+
+def lookthrough_problems(positions_sum, wrapper_balance, scan_complete, unresolved_reads,
+                         name='Morpho', tolerance=LOOKTHROUGH_TOLERANCE):
+    """Reasons the look-through holders behind a wrapper can't be trusted ([] = OK).
+
+    positions_sum: avKAT summed over every user position read inside the wrapper.
+    wrapper_balance: the wrapper's own avKAT balance (None if unreadable). Users
+        are found from events, so a missed user shows up as a shortfall here.
+    """
+    problems = []
+    if not scan_complete:
+        problems.append(f'{name} event scan incomplete')
+    if unresolved_reads:
+        problems.append(f'{unresolved_reads:,} {name} position reads unresolved')
+    if wrapper_balance is None:
+        problems.append(f'{name} avKAT balance unreadable')
+    elif wrapper_balance > 0:
+        drift = abs(positions_sum - wrapper_balance) / wrapper_balance
+        if drift > tolerance:
+            problems.append(f'{name} positions {positions_sum:,.0f} vs balance '
+                            f'{wrapper_balance:,.0f} avKAT ({drift:.1%} drift > {tolerance:.0%})')
+    return problems
+
+
 # Buyer metrics that come from balances/locks (the rest are log-derived).
 BUYER_BALANCE_KEYS = ('staked', 'vkat', 'avkat')
 

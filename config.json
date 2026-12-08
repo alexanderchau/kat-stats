@@ -44,6 +44,10 @@
   "stakerMinKat": 0,
   "excludeStakers": [
     "0x60233d1c150f9c08d886906d597aa79a205b0463",
-    "0x4d6fc15ca6258b168225d283262743c623c13ead"
-  ]
+    "0x4d6fc15ca6258b168225d283262743c623c13ead",
+    "0xd50f2dfffd62f94ee4aed9ca05c61d0753268abc"
+  ],
+  "morphoBlue": "0xd50f2dfffd62f94ee4aed9ca05c61d0753268abc",
+  "morphoScanStart": 23368834,
+  "holderMinBalance": 1e-06
 }

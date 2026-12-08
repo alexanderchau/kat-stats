@@ -60,6 +60,14 @@ SUPPLY_KAT_TOKENS = set(_cfg['supplyKatTokens'])   # set[str]
 BUYER_MIN_KAT  = _cfg['buyerMinKat']   # int — 1000
 STAKER_MIN_KAT = _cfg['stakerMinKat']  # int — 100
 
-# Protocol addresses to exclude from staker counts: the avKAT vault strategy, and
-# the voting escrow itself (it holds Lock NFTs queued for exit)
+# Protocol addresses to exclude from staker counts: the avKAT vault strategy, the
+# voting escrow itself (it holds Lock NFTs queued for exit), and Morpho Blue (its
+# avKAT collateral is credited to the borrowers instead, see morpho.py)
 EXCLUDE_STAKERS = _lower_set(*_cfg.get('excludeStakers', []))
+
+# Smallest vKAT / avKAT balance that makes an address a holder. Below it is
+# share dust left behind by withdrawals (see holders.py).
+HOLDER_MIN_BALANCE = _cfg['holderMinBalance']   # float — 1e-6
+
+MORPHO_BLUE       = _cfg['morphoBlue']       # str
+MORPHO_SCAN_START = _cfg['morphoScanStart']  # int — avKAT deploy block (no avKAT market can predate it)

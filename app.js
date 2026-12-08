@@ -850,6 +850,7 @@ let onChainTotal     = 0;
 let vkatHolders      = 0;   // meta.vkatHolders — addresses holding a vKAT lock
 let avkatHolders     = 0;   // meta.avkatHolders — addresses with avKAT balance > 0
 let stakerCountMeta  = 0;   // meta.stakerCount — unique vKAT∪avKAT holders
+let avkatViaMorpho   = 0;   // meta.avkatViaMorpho — borrowers whose avKAT is Morpho collateral
 let exitQueueMeta    = null; // meta.exitQueue — {amount, positions, holders, matured, maturedAmount}
 let exitQueueRows    = [];   // data.exitQueue — one row per holder, sorted by amount
 
@@ -862,6 +863,7 @@ function applyStakerMeta(data) {
   vkatHolders     = data.meta?.vkatHolders  || 0;
   avkatHolders    = data.meta?.avkatHolders || 0;
   stakerCountMeta = data.meta?.stakerCount  || 0;
+  avkatViaMorpho  = data.meta?.avkatViaMorpho || 0;
   exitQueueMeta   = data.meta?.exitQueue    || null;
   exitQueueRows   = data.exitQueue          || [];
 }
@@ -910,7 +912,7 @@ function updateStakerStats() {
   document.getElementById('sstat-vkat').textContent         = fmtNum(dispVkat, 0);
   setKatStatSub('sstat-vkat', 'sstat-vkat-sub', dispVkat, vkatHolders ? `${vkatHolders.toLocaleString()} holders` : '');
   document.getElementById('sstat-avkat').textContent        = fmtNum(dispAvkat, 0);
-  setKatStatSub('sstat-avkat', 'sstat-avkat-sub', dispAvkat, avkatHolders ? `${avkatHolders.toLocaleString()} holders` : '');
+  setKatStatSub('sstat-avkat', 'sstat-avkat-sub', dispAvkat, avkatHolders ? `${avkatHolders.toLocaleString()} holders${avkatViaMorpho ? ` (${avkatViaMorpho.toLocaleString()} via Morpho)` : ''}` : '');
   const vPct = dispTotal > 0 ? (dispVkat / dispTotal * 100).toFixed(0) : 0;
   const aPct = dispTotal > 0 ? (dispAvkat / dispTotal * 100).toFixed(0) : 0;
   document.getElementById('sstat-split').textContent        = `${vPct}% / ${aPct}%`;

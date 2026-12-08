@@ -108,7 +108,7 @@ def build_buyers_output(buy_raw, stake_raw, addr_set, addr_balances, vkat_locks,
     return out
 
 
-def build_stakers_output(stake_raw, addr_balances, vkat_locks, staker_min_kat=0):
+def build_stakers_output(stake_raw, addr_balances, vkat_locks, staker_min_kat=0, min_balance=0.0):
     """Build the 'stakers' list for data.json.
 
     Includes EVERY current vKAT/avKAT holder (positive balance) so the list and
@@ -116,6 +116,8 @@ def build_stakers_output(stake_raw, addr_balances, vkat_locks, staker_min_kat=0)
     OPTIONAL display floor (default 0 = show all holders) to hide dust rows from
     the table; it must NOT be used as a holder-count definition — the accurate
     holder counts live in meta.vkatHolders / meta.avkatHolders (see indexer.py).
+    `min_balance` is the holder definition (holders.py): a token balance below
+    it is withdrawal dust and counts as 0, so the rows match the holder counts.
     Returns list sorted by totalStaked descending.
     """
     # Merge vKAT NFT holders into stake_raw so they appear even if they
@@ -131,9 +133,9 @@ def build_stakers_output(stake_raw, addr_balances, vkat_locks, staker_min_kat=0)
         if addr.lower() in EXCLUDE_STAKERS:
             continue
         bals      = addr_balances.get(addr, {'kat': 0.0, 'avkat': 0.0})
-        avkat_bal = bals['avkat']
+        avkat_bal = bals['avkat'] if bals['avkat'] >= min_balance else 0.0
         lock_info = vkat_locks.get(addr, {'amount': 0.0, 'endTime': 0})
-        vkat_amt  = lock_info['amount']
+        vkat_amt  = lock_info['amount'] if lock_info['amount'] >= min_balance else 0.0
         total     = vkat_amt + avkat_bal
         if total <= 0:
             continue                      # not a current holder (former/zero balance)

@@ -23,6 +23,7 @@ from config import (
     VOTING_ESCROW, LOCK_NFT, STAKE_DESTS,
     KAT_ETH_ADDR, ETH_KAT_START,
     KAT_BASE_ADDR, BUYER_MIN_KAT, STAKER_MIN_KAT, EXCLUDE_STAKERS,
+    HOLDER_MIN_BALANCE, MORPHO_BLUE, MORPHO_SCAN_START,
 )
 import rpc
 import fileio
@@ -31,7 +32,9 @@ from scanners import (
 )
 from balances import get_fresh_balances, get_eth_balances, enumerate_vkat_locks, enumerate_exit_queue
 from builders import build_output, build_buyers_output, build_stakers_output
-from integrity import holder_count_problems, merge_snapshot
+from integrity import holder_count_problems, lookthrough_problems, merge_snapshot
+from holders import apply_lookthrough, holder_sets
+from morpho import scan_morpho_avkat, morpho_positions
 
 SCRIPT_DIR = Path(__file__).parent
 STATE_PATH = SCRIPT_DIR / 'state.json'
@@ -50,6 +53,9 @@ STATE_DEFAULTS = {
     'stakeRaw':        {},
     'avkatHolders':    [],
     'avkatHolderBlock': DEPLOY_BLOCK - 1,
+    'morphoAvkatMarkets': [],
+    'morphoAvkatPairs':   [],
+    'morphoAvkatBlock':   MORPHO_SCAN_START - 1,
 }
 
 
@@ -116,6 +122,9 @@ def main():
     )
     state['avkatHolders']     = list(avkat_holders)
     state['avkatHolderBlock'] = avkat_block
+    morpho_pairs, morpho_scan_ok = scan_morpho_avkat(
+        state, KATANA_RPC, MORPHO_BLUE, AVKAT_ADDR, MORPHO_SCAN_START, avkat_block,
+    )
     print()
 
     print('4/6 Scanning ETH mainnet CEX transfers…')
@@ -155,7 +164,23 @@ def main():
     buyers_data   = build_buyers_output(
         buy_raw, stake_raw, addr_set, addr_balances, vkat_locks, BUYER_MIN_KAT,
     )
-    stakers_data  = build_stakers_output(stake_raw, addr_balances, vkat_locks, STAKER_MIN_KAT)
+
+    # avKAT posted as Morpho collateral belongs to the borrowers (holders.py).
+    morpho_pos, morpho_unresolved = morpho_positions(KATANA_RPC, MORPHO_BLUE, morpho_pairs, KAT_DECIMALS)
+    morpho_bal = rpc.decode_uint(
+        rpc.multicall(KATANA_RPC, [rpc.balance_of_call(AVKAT_ADDR, MORPHO_BLUE)])[0], KAT_DECIMALS)
+    avkat_amounts = apply_lookthrough(
+        {a: b.get('avkat', 0.0) for a, b in addr_balances.items()}, morpho_pos)
+    staker_balances = {a: {'kat': addr_balances.get(a, {}).get('kat', 0.0), 'avkat': v}
+                       for a, v in avkat_amounts.items()}
+    staker_raw = dict(stake_raw)
+    for addr in morpho_pos:
+        staker_raw.setdefault(addr, {'stakedVKAT': False, 'stakedAvKAT': True})
+    print(f'  Morpho: {len(morpho_pos):,} borrowers hold {rpc.fmtM(sum(morpho_pos.values()))} avKAT '
+          f'as collateral (Morpho balance {rpc.fmtM(morpho_bal or 0.0)})')
+
+    stakers_data  = build_stakers_output(staker_raw, staker_balances, vkat_locks, STAKER_MIN_KAT,
+                                         min_balance=HOLDER_MIN_BALANCE)
 
     total    = len(address_data)
     farmers  = sum(1 for d in address_data if d['status'] == 'farmer')
@@ -178,15 +203,15 @@ def main():
     s_total        = len(stakers_data)
     s_total_staked = sum(s['totalStaked'] for s in stakers_data)
 
-    # ── Accurate per-token holder counts (ALL positive balances) ──────────────
+    # ── Accurate per-token holder counts (holders.py defines a holder) ────────
     # Independent of the stakers-table display floor (STAKER_MIN_KAT). vKAT comes
-    # from the full Lock-NFT enumeration; avKAT from every balance-fetched holder.
-    # Both exclude protocol contracts in EXCLUDE_STAKERS (e.g. the avKAT vault
-    # strategy, whose depositors are already counted as avKAT holders).
-    vkat_holder_set  = {o.lower() for o, v in vkat_locks.items() if v['amount'] > 0}
-    avkat_holder_set = {a.lower() for a, b in addr_balances.items() if b.get('avkat', 0) > 0}
-    vkat_holder_set  -= EXCLUDE_STAKERS
-    avkat_holder_set -= EXCLUDE_STAKERS
+    # from the full Lock-NFT enumeration; avKAT from every balance-fetched holder
+    # plus Morpho borrowers' collateral. Balances under HOLDER_MIN_BALANCE are
+    # withdrawal dust; protocol contracts in EXCLUDE_STAKERS never count.
+    vkat_holder_set, avkat_holder_set = holder_sets(
+        {o: v['amount'] for o, v in vkat_locks.items()}, avkat_amounts,
+        EXCLUDE_STAKERS, HOLDER_MIN_BALANCE)
+    morpho_holders   = sum(1 for v in morpho_pos.values() if v >= HOLDER_MIN_BALANCE)
     vkat_holders     = len(vkat_holder_set)
     avkat_holders    = len(avkat_holder_set)
     total_holders    = len(vkat_holder_set | avkat_holder_set)
@@ -222,6 +247,8 @@ def main():
     enumerated_vkat = sum(v['amount'] for v in vkat_locks.values())
     problems = holder_count_problems(enumerated_vkat, ve_kat_total,
                                      unresolved_locks + len(unresolved_addrs))
+    problems += lookthrough_problems(sum(morpho_pos.values()), morpho_bal,
+                                     morpho_scan_ok, morpho_unresolved)
     counts_ok = not problems
     prev_meta = (fileio.load_json(DATA_PATH, {}) or {}).get('meta', {})
     prev_data = None
@@ -236,9 +263,10 @@ def main():
         prev_data = fileio.load_json(DATA_PATH, {}) or {}
 
     count_meta = {
-        'stakerCount':  total_holders,   # unique vKAT∪avKAT holders (all balances)
+        'stakerCount':  total_holders,   # unique vKAT∪avKAT holders (holders.py rules)
         'vkatHolders':  vkat_holders,    # addresses holding a vKAT lock
-        'avkatHolders': avkat_holders,   # addresses with avKAT balance > 0
+        'avkatHolders': avkat_holders,   # addresses with avKAT ≥ HOLDER_MIN_BALANCE, incl. Morpho collateral
+        'avkatViaMorpho': morpho_holders,  # borrowers with avKAT collateral on Morpho Blue
         'stakerRows':   s_total,         # rows in the stakers table (after display floor)
         'holderCountsAt': datetime.now(timezone.utc).isoformat(),
     }
@@ -291,7 +319,7 @@ def main():
             'vkat': round(on_chain_vkat, 2),
             'avkat': round(on_chain_avkat or 0.0, 2),
         },
-        count=s_total,
+        count=total_holders,
         # Buyer-tab metrics (counts of wallets), nested to avoid colliding with
         # the staker 'vkat'/'avkat' KAT-amount keys above.
         buyers={
