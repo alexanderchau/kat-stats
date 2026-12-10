@@ -1,18 +1,4 @@
 {
-  "2026-09-10": {
-    "totalStaked": 382106694.39,
-    "count": 4325,
-    "vkat": 172085397.48,
-    "avkat": 210021296.91,
-    "buyers": {
-      "total": 382,
-      "pure": 371,
-      "airdrop": 11,
-      "staked": 48,
-      "vkat": 33,
-      "avkat": 29
-    }
-  },
   "2026-09-11": {
     "totalStaked": 382148129.62,
     "count": 4323,
@@ -1208,6 +1194,20 @@
     "buyers": {
       "total": 498,
       "pure": 485,
+      "airdrop": 13,
+      "staked": 54,
+      "vkat": 29,
+      "avkat": 36
+    },
+    "count": 4109
+  },
+  "2026-12-10": {
+    "totalStaked": 474414853.91,
+    "vkat": 110344450.21,
+    "avkat": 364070403.71,
+    "buyers": {
+      "total": 499,
+      "pure": 486,
       "airdrop": 13,
       "staked": 54,
       "vkat": 29,
