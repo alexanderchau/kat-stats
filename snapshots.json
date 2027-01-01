@@ -1211,17 +1211,17 @@
     "count": 4052
   },
   "2027-01-01": {
-    "totalStaked": 419129446.93,
-    "vkat": 18719144.06,
-    "avkat": 400410302.87,
+    "totalStaked": 419134464.06,
+    "vkat": 18718812.45,
+    "avkat": 400415651.61,
     "buyers": {
-      "total": 526,
-      "pure": 513,
+      "total": 527,
+      "pure": 514,
       "airdrop": 13,
       "staked": 56,
       "vkat": 29,
       "avkat": 38
     },
-    "count": 4052
+    "count": 4051
   }
 }
